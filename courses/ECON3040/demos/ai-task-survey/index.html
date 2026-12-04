@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI task survey: results</title>
+<style>
+  :root { color-scheme: light; --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10); --now:#2a78d6; --fut:#eb6834; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--side,360px); gap:14px; padding:14px 16px; align-items:start; }
+  #sidegrip { position:absolute; top:14px; bottom:14px; right:calc(var(--side,360px) + 16px); width:14px; cursor:col-resize; touch-action:none; z-index:2; outline:none; }
+  #sidegrip::after { content:""; position:absolute; top:0; bottom:0; left:6px; width:2px; border-radius:1px; background:var(--axis); opacity:0; transition:opacity .15s; }
+  #sidegrip:hover::after, #sidegrip:focus-visible::after, #sidegrip.drag::after { opacity:1; }
+  @media (max-width:980px) { .wrap { grid-template-columns:minmax(0,1fr); } #sidegrip { display:none; } }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:14px; margin:0 0 2px; }
+  .sub { color:var(--ink2); margin:2px 0 0; } .note { color:var(--muted); font-size:12px; margin:8px 0 0; }
+  #sim { margin-top:4px; padding:2px 8px; border-radius:6px; font-weight:600; text-align:center; background:#fab219; color:#0b0b0b; }
+  .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:8px 20px; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; margin:10px 0 6px; color:var(--ink2); }
+  .legend { display:flex; gap:14px; margin-left:auto; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .now { background:var(--now); } .fut { background:var(--fut); }
+  .sort button { font:inherit; color:var(--ink2); background:none; border:1px solid var(--border); border-radius:6px; padding:2px 9px; cursor:pointer; }
+  .sort button[aria-pressed=true] { color:var(--ink); border-color:var(--ink2); font-weight:600; }
+
+  .row, .axisrow { display:grid; grid-template-columns:var(--lab,52%) minmax(0,1fr) 2.6em; column-gap:18px; align-items:center; }
+  #chart { position:relative; }
+  #grip { position:absolute; top:0; bottom:0; left:calc(var(--lab,52%) + 3px); width:12px; cursor:col-resize; touch-action:none; z-index:2; outline:none; }
+  #grip::after { content:""; position:absolute; top:0; bottom:0; left:5px; width:2px; border-radius:1px; background:var(--axis); opacity:0; transition:opacity .15s; }
+  #grip:hover::after, #grip:focus-visible::after, #grip.drag::after { opacity:1; }
+  .lab::before { content:"\2022"; color:var(--muted); margin-right:7px; }
+  .row { height:var(--rh,20px); font-size:var(--fs,13px); border-radius:4px; outline:none; }
+  .row:hover, .row:focus { background:color-mix(in srgb, var(--ink) 6%, transparent); }
+  .lab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink2); }
+  .lab b { color:var(--ink); font-weight:600; }
+  .row.empty .lab, .row.empty .lab b { color:var(--muted); font-weight:400; }
+  .track { position:relative; height:100%; border-right:1px solid var(--grid);
+           background:linear-gradient(to right, var(--grid) 1px, transparent 1px) 0 0 / 25% 100%; }
+  .link { position:absolute; top:50%; height:2px; margin-top:-1px; background:var(--axis); transition:left .5s, width .5s; }
+  .mark { position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%;
+          box-shadow:0 0 0 2px var(--surface); transition:left .5s; }
+  #avg { margin-top:5px; padding-top:5px; border-top:1px solid var(--axis); height:calc(var(--rh,20px) + 10px); border-radius:0; }
+  #avg .lab::before { content:none; }
+  #avg .val { position:absolute; top:50%; transform:translateY(-50%); font-weight:600; font-variant-numeric:tabular-nums; transition:left .5s, right .5s; }
+  .n { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; font-size:12px; }
+  .axisrow { color:var(--muted); font-size:12px; height:18px; }
+  .ticks { position:relative; height:100%; } .ticks span { position:absolute; transform:translateX(-50%); }
+
+  .join { display:flex; gap:14px; align-items:center; }
+  .join img { width:118px; height:118px; border-radius:6px; background:#fff; image-rendering:pixelated; }
+  .url { font:600 15px ui-monospace,Menlo,monospace; white-space:nowrap; }
+  .hero { font-size:48px; font-weight:650; line-height:1.05; margin:2px 0 0; }
+  .third > :first-child { white-space:nowrap; }
+  .third { display:grid; grid-template-columns:11.5em minmax(0,1fr) 6.2em; column-gap:10px; align-items:center; height:26px; font-size:13px; }
+  .third .v { text-align:right; font-variant-numeric:tabular-nums; }
+  svg text { fill:var(--muted); font-size:11px; }
+  #tip { position:fixed; z-index:5; max-width:340px; background:var(--surface); border:1px solid var(--border); border-radius:8px;
+         padding:9px 11px; box-shadow:0 4px 18px rgba(0,0,0,.16); pointer-events:none; font-size:13px; }
+  #tip .vals { display:flex; gap:16px; margin-top:6px; } #tip .vals b { font-size:16px; }
+  .key { display:inline-block; width:12px; height:2px; vertical-align:middle; margin-right:6px; }
+  #simbar { margin-top:10px; display:flex; align-items:center; gap:10px; } #simbar .note { margin:0; }
+  #simgo { font:inherit; color:var(--ink2); background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px; cursor:pointer; }
+  #simgo:hover { color:var(--ink); border-color:var(--ink2); }
+  details { margin-top:10px; color:var(--ink2); } table { border-collapse:collapse; font-size:12px; margin-top:6px; }
+  td, th { padding:2px 10px 2px 0; text-align:left; vertical-align:top; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div id="sidegrip" tabindex="0" role="separator" aria-orientation="vertical" title="Drag to resize the right-hand panels; double-click to reset"></div>
+  <section class="card" id="main">
+    <div class="top">
+      <div>
+        <h1>How much of the work can AI do?</h1>
+        <p class="sub">Class estimates for 40 tasks drawn from the US economy in proportion to the wages paid for them</p>
+      </div>
+      <div><div class="sub" id="stats"></div><div id="sim" hidden></div></div>
+    </div>
+    <div class="bar">
+      <span class="sort" id="sort">Order by
+        <button data-k="wage" aria-pressed="true">wage</button>
+        <button data-k="now">today</button>
+        <button data-k="fut">in 5 years</button>
+        <button data-k="jump">change</button>
+      </span>
+      <span class="legend"><span><span class="dot now"></span>Today</span><span><span class="dot fut"></span>In 5 years</span></span>
+    </div>
+    <div id="chart">
+    <div id="grip" tabindex="0" role="separator" aria-orientation="vertical" title="Drag to resize the labels; double-click to reset"></div>
+    <div class="axisrow"><span id="orderhint"></span>
+      <div class="ticks"><span style="left:0">0%</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100%</span></div>
+      <span class="n">n</span></div>
+    <div id="rows"></div>
+    <div class="row" id="avg" tabindex="0"><div class="lab"><b>Average across all tasks</b></div><div class="track"></div><span class="n"></span></div>
+    </div>
+    <div id="simbar" hidden style="display:none"><button id="simgo">Add 5 simulated students</button><span class="note" id="simmsg"></span></div>
+    <details><summary>Data table</summary><table id="table"></table></details>
+  </section>
+
+  <aside style="display:grid; gap:10px">
+    <section class="card">
+      <h2>Implied labor share of income, <span id="hz"></span></h2>
+      <div class="hero" id="hero">–</div>
+      <p class="sub" id="herosub"></p>
+      <svg id="hist" viewBox="0 0 328 132" width="100%" role="img" aria-label="Labor share of income since 1947 with the class-implied value"></svg>
+      <p class="note">If each task's share of income stays fixed, labor keeps the part of each task it still does.
+        History: Fernald (SF Fed).</p>
+    </section>
+    <section class="card">
+      <h2>The class vs. a benchmark</h2>
+      <div class="sort" id="bench" style="margin:4px 0 6px">
+        <button data-k="human" aria-pressed="true">Researchers 2023</button>
+        <button data-k="now">AI today</button>
+        <button data-k="fut">AI 2031</button>
+      </div>
+      <p class="sub" id="corr"></p>
+      <svg id="scat" viewBox="0 0 328 186" width="100%" role="img" aria-label="Class estimates against the chosen benchmark, one dot per task"></svg>
+      <p class="note" id="scatnote"></p>
+    </section>
+    <section class="card">
+      <h2>By wage of the occupation</h2>
+      <div id="thirds"></div>
+    </section>
+  </aside>
+</div>
+<div id="tip" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const pct = v => v == null ? '–' : Math.round(v) + '%';
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+let data = null, order = 'wage';
+const rowEls = {};
+
+function track(now, fut) {
+  const t = el('div', 'track');
+  if (now != null) {
+    const link = el('div', 'link'); link.style.left = Math.min(now, fut) + '%'; link.style.width = Math.abs(fut - now) + '%';
+    const a = el('div', 'mark now'), b = el('div', 'mark fut'); a.style.left = now + '%'; b.style.left = fut + '%';
+    t.append(link, a, b);
+  }
+  return t;
+}
+
+function tip(row, e) {
+  const t = $('tip'); t.replaceChildren();
+  t.append(el('b', null, row.occ), el('div', null, row.task));
+  const v = el('div', 'vals');
+  for (const [k, name] of [['now', 'today'], ['fut', 'in 5 years']]) {
+    const s = el('span'); const key = el('span', 'key ' + k);
+    s.append(key, el('b', null, pct(row[k])), document.createTextNode(' ' + name)); v.append(s);
+  }
+  if (row.bench != null) t.append(el('div', 'note', 'Researchers in 2023: ' +
+    ({ E0: 'not exposed', E1: 'exposed directly', E2: 'exposed with extra software' }[row.human_exposure] || 'no label') +
+    ' · GPT-4 automation score: ' + row.bench / 25 + ' of 4'));
+  if (row.agent_now != null) t.append(el('div', 'note', 'AI raters: ' + pct(row.agent_now) + ' today, ' + pct(row.agent_fut) + ' in 5 years'));
+  t.append(v, el('div', 'note', row.n + (row.n === 1 ? ' rating' : ' ratings') + (row.avg ? '' : ' · typical pay $' + row.wage.toLocaleString())));
+  t.hidden = false;
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX || r.left + 40;
+  t.style.left = Math.min(x + 14, innerWidth - t.offsetWidth - 8) + 'px';
+  t.style.top = Math.min(r.bottom + 6, innerHeight - t.offsetHeight - 8) + 'px';
+}
+
+function draw() {
+  if (!data) return;
+  const d = data, rows = d.tasks.slice();
+  const key = { wage: r => r.wage, now: r => -(r.now ?? -1), fut: r => -(r.fut ?? -1), jump: r => -((r.fut ?? -1) - (r.now ?? 0)) }[order];
+  rows.sort((a, b) => key(a) - key(b));
+  $('orderhint').textContent = order === 'wage' ? 'Lowest-paid occupations first' : '';
+  $('stats').textContent = d.people + (d.people === 1 ? ' student · ' : ' students · ') + d.ratings + ' ratings · ' +
+    d.complete + ' of ' + d.tasks.length + ' tasks with ' + d.target + ' or more';
+  $('sim').hidden = !d.simulated; $('sim').textContent = 'Includes ' + d.simulated + ' simulated students';
+
+  const box = $('rows'), avail = innerHeight - box.getBoundingClientRect().top - scrollY - ($('simbar').hidden ? 86 : 122);
+  const rh = Math.max(15, Math.min(26, avail / rows.length));
+  $('chart').style.setProperty('--rh', rh + 'px'); $('chart').style.setProperty('--fs', Math.min(14, Math.max(11, rh * .68)) + 'px');
+  for (const r of rows) {
+    let row = rowEls[r.id];
+    if (!row) {
+      row = rowEls[r.id] = el('div', 'row'); row.tabIndex = 0;
+      const lab = el('div', 'lab'); lab.append(el('b', null, r.occ.split(/, (Except|Including|All) /)[0]), document.createTextNode(' (' + r.task.replace(/\.$/, '') + ')'));
+      row.append(lab, el('div', 'track'), el('span', 'n'));
+      for (const ev of ['pointermove', 'focus']) row.addEventListener(ev, e => tip(row._d, e));
+      for (const ev of ['pointerleave', 'blur']) row.addEventListener(ev, () => $('tip').hidden = true);
+    }
+    row._d = r; row.classList.toggle('empty', !r.n);
+    const old = row.children[1];
+    if (r.n && old.children.length) {             // move the marks so they glide
+      const [link, a, b] = old.children;
+      link.style.left = Math.min(r.now, r.fut) + '%'; link.style.width = Math.abs(r.fut - r.now) + '%';
+      a.style.left = r.now + '%'; b.style.left = r.fut + '%';
+    } else old.replaceWith(track(r.n ? r.now : null, r.fut));
+    row.children[2].textContent = r.n || '';
+    box.append(row);
+  }
+
+  // every task stands for the same slice of the wage bill, so the plain mean of the task means is the aggregate
+  const got = rows.filter(r => r.n), avg = $('avg'), mean = k => got.reduce((s, r) => s + r[k], 0) / got.length;
+  avg._d = got.length ? { occ: 'Average across all tasks', task: 'The mean of the ' + got.length + ' task averages above. Tasks were drawn in proportion to wage bill, so no further weighting is needed.',
+    now: mean('now'), fut: mean('fut'), n: d.ratings, avg: true } : null;
+  const tr = track(got.length ? avg._d.now : null, got.length ? avg._d.fut : null);
+  if (got.length) {
+    const a = el('span', 'val', pct(avg._d.now)), b = el('span', 'val', pct(avg._d.fut)), lo = Math.min(avg._d.now, avg._d.fut), hi = Math.max(avg._d.now, avg._d.fut);
+    a.style.right = 'calc(' + (100 - lo) + '% + 10px)'; b.style.left = 'calc(' + hi + '% + 10px)';
+    if (avg._d.fut < avg._d.now) { a.textContent = pct(avg._d.fut); b.textContent = pct(avg._d.now); }
+    tr.append(a, b);
+  }
+  avg.children[1].replaceWith(tr);
+
+  const tb = $('table'); tb.replaceChildren();
+  const head = el('tr'); for (const [h, c] of [['Occupation', ''], ['Task', ''], ['Today', 'num'], ['In 5 years', 'num'], ['n', 'num']]) head.append(el('th', c, h));
+  tb.append(head);
+  for (const r of rows) { const tr = el('tr'); tr.append(el('td', null, r.occ), el('td', null, r.task), el('td', 'num', pct(r.now)), el('td', 'num', pct(r.fut)), el('td', 'num', r.n)); tb.append(tr); }
+
+
+  const s = d.share;
+  $('hz').textContent = s ? s.horizon : '';
+  $('hero').textContent = s && s.value != null ? s.value.toFixed(0) + '%' : '–';
+  $('herosub').textContent = !s ? 'Waiting for the first answers' :
+    'Today ' + s.today.toFixed(1) + '% (' + s.asof.replace(':', ' ') + ')' + (s.lo != null ? ' · 90% range ' + s.lo.toFixed(0) + '–' + s.hi.toFixed(0) + '%' : '');
+  history(d.history, s);
+  scatter(d.tasks);
+
+  const th = $('thirds'); th.replaceChildren();
+  for (const t of d.thirds) {
+    const row = el('div', 'third'), name = el('div');
+    name.append(document.createTextNode(t.name.replace('-wage third', '').replace(' third', '') + ' third '), el('span', 'n', '$' + Math.round(t.lo / 1000) + '–' + Math.round(t.hi / 1000) + 'k'));
+    row.append(name, track(t.now, t.fut), el('div', 'v', t.now == null ? '' : pct(t.now) + ' → ' + pct(t.fut)));
+    th.append(row);
+  }
+}
+
+let bench = 'human';
+try { bench = localStorage.getItem('bench') || bench; } catch (e) {}
+bench = new URLSearchParams(location.search).get('bench') || bench;
+if (new URLSearchParams(location.search).get('side')) document.addEventListener('DOMContentLoaded', () => $('wrap').style.setProperty('--side', parseInt(new URLSearchParams(location.search).get('side')) + 'px'));      // ?bench=now opens on that view
+
+function scatter(rows) {
+  const g = $('scat'); g.replaceChildren();
+  for (const b of $('bench').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === bench);
+  const L = 34, R = 316, T = 8, B = 148, Y = v => B - (B - T) * v / 100;
+  const text = (x, y, str, extra) => { const t = svg('text', Object.assign({ x, y, 'text-anchor': 'middle' }, extra)); t.textContent = str; g.append(t); };
+  for (const v of [0, 25, 50, 75, 100]) {
+    g.append(svg('line', { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: v ? 'var(--grid)' : 'var(--axis)' }));
+    text(L - 6, Y(v) + 4, v, { 'text-anchor': 'end' });
+  }
+  const dot = (r, cx, cy, fill) => {
+    const c = svg('circle', { cx, cy, r: 4.5, fill, stroke: 'var(--surface)', 'stroke-width': 2, tabindex: 0 });
+    const hit = svg('circle', { cx, cy, r: 11, fill: 'transparent' });
+    for (const ev of ['pointermove', 'focus']) hit.addEventListener(ev, e => tip(r, e)), c.addEventListener(ev, e => tip(r, e));
+    for (const ev of ['pointerleave', 'blur']) hit.addEventListener(ev, () => $('tip').hidden = true), c.addEventListener(ev, () => $('tip').hidden = true);
+    g.append(c, hit);
+  };
+  const ylab = s => text(11, (T + B) / 2, s, { transform: 'rotate(-90 11 ' + (T + B) / 2 + ')' });
+
+  if (bench === 'human') {                                // three columns: the researchers' exposure label
+    const cols = [['E0', 'not exposed'], ['E2', 'with extra software'], ['E1', 'directly']];
+    const W = (R - L) / 3, X = i => L + W * (i + .5), means = [];
+    text((L + R) / 2, B + 32, 'Researchers, 2023: can a language model halve the time?'); ylab('Class, today (%)');
+    cols.forEach(([code, name], i) => {
+      text(X(i), B + 15, name);
+      const pts = rows.filter(r => r.n && r.human_exposure === code).sort((p, q) => p.now - q.now);
+      if (pts.length) {                                   // the column's average, as a tick behind the dots
+        const m = pts.reduce((s, r) => s + r.now, 0) / pts.length; means.push(name + ' ' + Math.round(m) + '%');
+        g.append(svg('line', { x1: X(i) - 30, x2: X(i) + 30, y1: Y(m), y2: Y(m), stroke: 'var(--ink2)', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+      }
+      pts.forEach((r, k) => dot(r, X(i) + ((k % 7) - 3) * 7, Y(r.now), 'var(--now)'));
+    });
+    $('corr').textContent = means.length ? 'Class average: ' + means.join(' · ') : 'Waiting for answers';
+    $('scatnote').replaceChildren(document.createTextNode('One dot per task; the bar is the column average. Labels by human raters in Eloundou et al. ('),
+      el('i', null, 'Science'), document.createTextNode(', 2024), for language models only, not robots.'));
+    return;
+  }
+
+  // continuous: ten AI raters answering the same question as the class
+  const yk = bench, xk = 'agent_' + bench, when = bench === 'now' ? 'today' : 'in 5 years';
+  const X = v => L + (R - L - 8) * v / 100 + 4;
+  for (const v of [0, 25, 50, 75, 100]) text(X(v), B + 15, v);
+  text((L + R) / 2, B + 32, 'AI raters, ' + when + ' (%)'); ylab('Class, ' + when + ' (%)');
+  g.append(svg('line', { x1: X(0), y1: Y(0), x2: X(100), y2: Y(100), stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
+  const pts = rows.filter(r => r.n && r[xk] != null);
+  let txt = pts.length ? 'Waiting for more answers' : 'Waiting for answers';
+  if (pts.length >= 3) {                                  // least-squares line of the class on the benchmark
+    const n = pts.length, mx = pts.reduce((s, r) => s + r[xk], 0) / n, my = pts.reduce((s, r) => s + r[yk], 0) / n;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (const r of pts) { sxy += (r[xk] - mx) * (r[yk] - my); sxx += (r[xk] - mx) ** 2; syy += (r[yk] - my) ** 2; }
+    if (sxx > 0) {
+      const b = sxy / sxx, a = my - b * mx, r2 = syy > 0 ? sxy * sxy / (sxx * syy) : 0;
+      const cp = svg('clipPath', { id: 'plot' }); cp.append(svg('rect', { x: L, y: T - 1, width: R - L, height: B - T + 2 })); g.append(cp);
+      g.append(svg('line', { x1: X(0), y1: Y(a), x2: X(100), y2: Y(a + 100 * b), stroke: 'var(--ink2)', 'stroke-width': 2, 'clip-path': 'url(#plot)' }));
+      txt = 'Slope ' + b.toFixed(2) + ' · R² ' + r2.toFixed(2) + ' · ' + n + ' tasks';
+    }
+  }
+  for (const r of pts) dot(r, X(r[xk]), Y(r[yk]), bench === 'now' ? 'var(--now)' : 'var(--fut)');
+  $('corr').textContent = txt;
+  $('scatnote').textContent = 'One dot per task. Dark line: best fit; dashed line: equal ratings. Across: the average of ten runs of Claude answering the same question, 23 Nov 2026.';
+}
+
+function history(h, s) {
+  const g = $('hist'); g.replaceChildren();
+  const L = 30, R = 318, T = 8, B = 110, x0 = h[0][0], x1 = s ? s.horizon : h[h.length - 1][0];
+  const low = Math.min(...h.map(p => p[1]), s && s.value != null ? (s.lo ?? s.value) : 100);
+  const y0 = Math.max(0, 10 * Math.floor((low - 1) / 10)), y1 = 70;
+  const X = v => L + (R - L - 14) * (v - x0) / (x1 - x0), Y = v => B - (B - T) * (v - y0) / (y1 - y0);
+  for (let v = y0; v <= y1; v += 10) {
+    g.append(svg('line', { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: v === y0 ? 'var(--axis)' : 'var(--grid)' }));
+    const t = svg('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = v; g.append(t);
+  }
+  for (const v of [1950, 1975, 2000, 2025]) { const t = svg('text', { x: X(v), y: B + 15, 'text-anchor': 'middle' }); t.textContent = v; g.append(t); }
+  g.append(svg('path', { d: h.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''),
+    fill: 'none', stroke: 'var(--now)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  if (s && s.value != null) {
+    const last = h[h.length - 1], px = X(s.horizon), py = Y(s.value);
+    g.append(svg('line', { x1: X(last[0]), y1: Y(last[1]), x2: px, y2: py, stroke: 'var(--fut)', 'stroke-width': 2, opacity: .45 }));
+    if (s.lo != null) g.append(svg('line', { x1: px, x2: px, y1: Y(s.hi), y2: Y(s.lo), stroke: 'var(--fut)', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+    g.append(svg('circle', { cx: px, cy: py, r: 5, fill: 'var(--fut)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+  }
+  const hair = svg('line', { y1: T, y2: B, stroke: 'var(--axis)', visibility: 'hidden' }); g.append(hair);
+  g.onpointermove = e => {
+    const r = g.getBoundingClientRect(), yr = Math.round(x0 + (x1 - x0) * ((e.clientX - r.left) / r.width * 328 - L) / (R - L - 14));
+    const p = h.find(q => q[0] === yr); if (!p) return g.onpointerleave();
+    hair.setAttribute('x1', X(yr)); hair.setAttribute('x2', X(yr)); hair.setAttribute('visibility', 'visible');
+    const t = $('tip'); t.replaceChildren(el('b', null, p[1].toFixed(1) + '%'), document.createTextNode(' labor share, ' + yr)); t.hidden = false;
+    t.style.left = Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = (e.clientY - 44) + 'px';
+  };
+  g.onpointerleave = () => { hair.setAttribute('visibility', 'hidden'); $('tip').hidden = true; };
+}
+
+// the divider between the labels and the plot: drag, arrow keys, double-click to reset
+(() => {
+  const chart = $('chart'), grip = $('grip');
+  const set = pct => { chart.style.setProperty('--lab', Math.max(12, Math.min(80, pct)) + '%'); try { localStorage.setItem('lab', chart.style.getPropertyValue('--lab')); } catch (e) {} };
+  const now = () => parseFloat(chart.style.getPropertyValue('--lab')) || 52;
+  try { const v = localStorage.getItem('lab'); if (v) chart.style.setProperty('--lab', v); } catch (e) {}
+  grip.addEventListener('pointerdown', e => { grip.setPointerCapture(e.pointerId); grip.classList.add('drag'); e.preventDefault(); });
+  grip.addEventListener('pointermove', e => {
+    if (!grip.classList.contains('drag')) return;
+    const r = chart.getBoundingClientRect(); set(100 * (e.clientX - r.left - 9) / r.width);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) grip.addEventListener(ev, () => grip.classList.remove('drag'));
+  grip.addEventListener('dblclick', () => { chart.style.removeProperty('--lab'); try { localStorage.removeItem('lab'); } catch (e) {} });
+  grip.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') set(now() - 2); if (e.key === 'ArrowRight') set(now() + 2); });
+})();
+
+for (const ev of ['pointermove', 'focus']) $('avg').addEventListener(ev, e => $('avg')._d && tip($('avg')._d, e));
+for (const ev of ['pointerleave', 'blur']) $('avg').addEventListener(ev, () => $('tip').hidden = true);
+
+// the divider between the chart and the right-hand panels: drag, arrow keys, double-click to reset
+(() => {
+  const wrap = $('wrap'), grip = $('sidegrip');
+  const set = px => { wrap.style.setProperty('--side', Math.round(Math.max(260, Math.min(.65 * wrap.clientWidth, px))) + 'px'); try { localStorage.setItem('side', wrap.style.getPropertyValue('--side')); } catch (e) {} draw(); };
+  const now = () => parseFloat(wrap.style.getPropertyValue('--side')) || 360;
+  try { const v = localStorage.getItem('side'); if (v) wrap.style.setProperty('--side', v); } catch (e) {}
+  grip.addEventListener('pointerdown', e => { grip.setPointerCapture(e.pointerId); grip.classList.add('drag'); e.preventDefault(); });
+  grip.addEventListener('pointermove', e => { if (grip.classList.contains('drag')) set(wrap.getBoundingClientRect().right - 16 - 7 - e.clientX); });
+  for (const ev of ['pointerup', 'pointercancel']) grip.addEventListener(ev, () => grip.classList.remove('drag'));
+  grip.addEventListener('dblclick', () => { wrap.style.removeProperty('--side'); try { localStorage.removeItem('side'); } catch (e) {} draw(); });
+  grip.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') set(now() + 20); if (e.key === 'ArrowRight') set(now() - 20); });
+})();
+
+// the instructor's top-up button: shown only when the page is opened on this laptop
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  $('simbar').hidden = false;
+  $('simgo').addEventListener('click', async () => {
+    $('simgo').disabled = true; $('simmsg').textContent = 'Adding…';
+    try { const r = await (await fetch('/api/simulate?n=5', { method: 'POST' })).json(); $('simmsg').textContent = r.ok ? 'Five simulated students are answering now.' : 'Not added.'; }
+    catch (e) { $('simmsg').textContent = 'Could not reach the server.'; }
+    setTimeout(() => { $('simgo').disabled = false; $('simmsg').textContent = ''; }, 15000);
+  });
+}
+
+$('bench').addEventListener('click', e => {
+  if (!e.target.dataset.k) return;
+  bench = e.target.dataset.k; try { localStorage.setItem('bench', bench); } catch (err) {}
+  draw();
+});
+
+$('sort').addEventListener('click', e => {
+  if (!e.target.dataset.k) return;
+  order = e.target.dataset.k;
+  for (const b of $('sort').querySelectorAll('button')) b.setAttribute('aria-pressed', b === e.target);
+  draw();
+});
+addEventListener('resize', draw);
+data = {"tasks": [{"id": "t01", "occ": "Dining Room and Cafeteria Attendants and Bartender Helpers", "task": "Serve food to customers when waiters or waitresses need assistance.", "wage": 27690, "n": 16, "bench": 0, "human_exposure": "E0", "agent_now": 24.2, "agent_fut": 44.7, "now": 21.0, "fut": 44.0}, {"id": "t02", "occ": "Bartenders", "task": "Check identification of customers to verify age requirements for purchase of alcohol.", "wage": 30340, "n": 14, "bench": 25, "human_exposure": "E0", "agent_now": 84.7, "agent_fut": 93.7, "now": 49.785714285714285, "fut": 74.21428571428571}, {"id": "t03", "occ": "Janitors and Cleaners, Except Maids and Housekeeping Cleaners", "task": "Service, clean, or supply restrooms.", "wage": 31860, "n": 13, "bench": 0, "human_exposure": "E0", "agent_now": 11.4, "agent_fut": 31.0, "now": 12.692307692307692, "fut": 42.53846153846154}, {"id": "t04", "occ": "Recreation Workers", "task": "Administer first aid according to prescribed procedures and notify emergency medical personnel when necessary.", "wage": 32020, "n": 13, "bench": 0, "human_exposure": "E0", "agent_now": 9.3, "agent_fut": 21.9, "now": 10.76923076923077, "fut": 35.07692307692308}, {"id": "t05", "occ": "Laborers and Freight, Stock, and Material Movers, Hand", "task": "Move freight, stock, or other materials to and from storage or production areas, loading docks, delivery vehicles, ships, or containers, by hand or using trucks, tractors, or other equipment.", "wage": 34950, "n": 15, "bench": 0, "human_exposure": "E0", "agent_now": 31.3, "agent_fut": 53.5, "now": 33.53333333333333, "fut": 55.46666666666667}, {"id": "t06", "occ": "Preschool Teachers, Except Special Education", "task": "Adapt teaching methods and instructional materials to meet students' varying needs and interests.", "wage": 36460, "n": 14, "bench": 25, "human_exposure": "E2", "agent_now": 25.2, "agent_fut": 42.7, "now": 36.857142857142854, "fut": 63.57142857142857}, {"id": "t07", "occ": "Office Clerks, General", "task": "Operate office machines, such as photocopiers and scanners, facsimile machines, voice mail systems, and personal computers.", "wage": 38990, "n": 13, "bench": 75, "human_exposure": "E0", "agent_now": 55.9, "agent_fut": 75.5, "now": 61.92307692307692, "fut": 85.46153846153847}, {"id": "t08", "occ": "Customer Service Representatives", "task": "Confer with customers by telephone or in person to provide information about products or services, take or enter orders, cancel accounts, or obtain details of complaints.", "wage": 39070, "n": 13, "bench": 75, "human_exposure": "E1", "agent_now": 70.2, "agent_fut": 87.2, "now": 67.84615384615384, "fut": 91.53846153846153}, {"id": "t09", "occ": "Social and Human Service Assistants", "task": "Provide information or refer individuals to public or private agencies or community services for assistance.", "wage": 40460, "n": 15, "bench": 75, "human_exposure": "E1", "agent_now": 69.6, "agent_fut": 85.6, "now": 61.53333333333333, "fut": 83.53333333333333}, {"id": "t10", "occ": "Mixing and Blending Machine Setters, Operators, and Tenders", "task": "Mix or blend ingredients by starting machines and mixing for specified times.", "wage": 42490, "n": 14, "bench": 0, "human_exposure": "E0", "agent_now": 75.1, "agent_fut": 87.2, "now": 44.714285714285715, "fut": 72.92857142857143}, {"id": "t11", "occ": "Roustabouts, Oil and Gas", "task": "Move pipes to and from trucks, using truck winches and motorized lifts, or by hand.", "wage": 44730, "n": 11, "bench": 0, "human_exposure": "E0", "agent_now": 10.0, "agent_fut": 26.4, "now": 15.727272727272727, "fut": 34.72727272727273}, {"id": "t12", "occ": "Bookkeeping, Accounting, and Auditing Clerks", "task": "Perform general office duties, such as filing, answering telephones, and handling routine correspondence.", "wage": 45140, "n": 14, "bench": 75, "human_exposure": "E1", "agent_now": 67.4, "agent_fut": 84.8, "now": 57.0, "fut": 86.57142857142857}, {"id": "t13", "occ": "Painters, Construction and Maintenance", "task": "Apply primers or sealers to prepare new surfaces, such as bare wood or metal, for finish coats.", "wage": 47140, "n": 14, "bench": 0, "human_exposure": "E0", "agent_now": 17.1, "agent_fut": 38.5, "now": 16.214285714285715, "fut": 42.642857142857146}, {"id": "t14", "occ": "Heavy and Tractor-Trailer Truck Drivers", "task": "Inspect loads to ensure that cargo is secure.", "wage": 50340, "n": 13, "bench": 0, "human_exposure": "E2", "agent_now": 19.2, "agent_fut": 40.8, "now": 36.30769230769231, "fut": 59.38461538461539}, {"id": "t15", "occ": "Security and Fire Alarm Systems Installers", "task": "Test backup batteries, keypad programming, sirens, or other security features to ensure proper functioning or to diagnose malfunctions.", "wage": 52170, "n": 14, "bench": 25, "human_exposure": "E0", "agent_now": 21.9, "agent_fut": 40.3, "now": 29.142857142857142, "fut": 56.642857142857146}, {"id": "t16", "occ": "Drywall and Ceiling Tile Installers", "task": "Hang drywall panels on metal frameworks of walls and ceilings in offices, schools, or other large buildings, using lifts or hoists to adjust panel heights, when necessary.", "wage": 54810, "n": 15, "bench": 0, "human_exposure": "E0", "agent_now": 5.5, "agent_fut": 21.3, "now": 14.533333333333333, "fut": 33.06666666666667}, {"id": "t17", "occ": "Civil Engineering Technologists and Technicians", "task": "Prepare reports and document project activities and data.", "wage": 58000, "n": 15, "bench": 75, "human_exposure": "E1", "agent_now": 73.6, "agent_fut": 88.9, "now": 64.13333333333334, "fut": 84.4}, {"id": "t18", "occ": "Radio, Cellular, and Tower Equipment Installers and Repairers", "task": "Check antenna positioning to ensure specified azimuths or mechanical tilts and adjust as necessary.", "wage": 62500, "n": 13, "bench": 0, "human_exposure": "E0", "agent_now": 20.8, "agent_fut": 37.7, "now": 14.692307692307692, "fut": 47.0}, {"id": "t19", "occ": "First-Line Supervisors of Office and Administrative Support Workers", "task": "Interpret and communicate work procedures and company policies to staff.", "wage": 63380, "n": 14, "bench": 50, "human_exposure": "E1", "agent_now": 67.9, "agent_fut": 84.0, "now": 49.07142857142857, "fut": 80.42857142857143}, {"id": "t20", "occ": "Middle School Teachers, Except Special and Career/Technical Education", "task": "Adapt teaching methods and instructional materials to meet students' varying needs and interests.", "wage": 66880, "n": 14, "bench": 25, "human_exposure": "E0", "agent_now": 46.9, "agent_fut": 67.0, "now": 43.142857142857146, "fut": 68.21428571428571}, {"id": "t21", "occ": "First-Line Supervisors of Production and Operating Workers", "task": "Requisition materials, supplies, equipment parts, or repair services.", "wage": 67330, "n": 14, "bench": 75, "human_exposure": "E0", "agent_now": 75.9, "agent_fut": 90.6, "now": 30.714285714285715, "fut": 54.42857142857143}, {"id": "t22", "occ": "Secondary School Teachers, Except Special and Career/Technical Education", "task": "Prepare for assigned classes, and show written evidence of preparation upon request of immediate supervisors.", "wage": 69530, "n": 12, "bench": 50, "human_exposure": "E1", "agent_now": 76.0, "agent_fut": 89.5, "now": 53.0, "fut": 72.75}, {"id": "t23", "occ": "Police and Sheriff's Patrol Officers", "task": "Record facts to prepare reports that document incidents and activities.", "wage": 70750, "n": 14, "bench": 75, "human_exposure": "E1", "agent_now": 64.0, "agent_fut": 83.0, "now": 47.92857142857143, "fut": 73.07142857142857}, {"id": "t24", "occ": "First-Line Supervisors of Mechanics, Installers, and Repairers", "task": "Inspect, test, and measure completed work, using devices such as hand tools or gauges to verify conformance to standards or repair requirements.", "wage": 73590, "n": 14, "bench": 25, "human_exposure": "E0", "agent_now": 15.3, "agent_fut": 34.8, "now": 25.642857142857142, "fut": 50.142857142857146}, {"id": "t25", "occ": "Market Research Analysts and Marketing Specialists", "task": "Direct trained survey interviewers.", "wage": 76080, "n": 14, "bench": 50, "human_exposure": "E2", "agent_now": 51.5, "agent_fut": 72.8, "now": 56.714285714285715, "fut": 83.64285714285714}, {"id": "t26", "occ": "Environmental Scientists and Specialists, Including Health", "task": "Monitor effects of pollution or land degradation and recommend means of prevention or control.", "wage": 81240, "n": 14, "bench": 25, "human_exposure": "E1", "agent_now": 45.4, "agent_fut": 65.7, "now": 42.57142857142857, "fut": 65.07142857142857}, {"id": "t27", "occ": "Registered Nurses", "task": "Direct or supervise less-skilled nursing or healthcare personnel or supervise a particular unit.", "wage": 82750, "n": 14, "bench": 25, "human_exposure": "E0", "agent_now": 21.4, "agent_fut": 40.0, "now": 23.214285714285715, "fut": 48.785714285714285}, {"id": "t28", "occ": "Accountants and Auditors", "task": "Examine whether the organization's objectives are reflected in its management activities, and whether employees understand the objectives.", "wage": 83980, "n": 13, "bench": 50, "human_exposure": "E2", "agent_now": 45.0, "agent_fut": 67.5, "now": 41.84615384615385, "fut": 69.61538461538461}, {"id": "t29", "occ": "Occupational Therapists", "task": "Lay out materials such as puzzles, scissors and eating utensils for use in therapy, and clean and repair these tools after therapy sessions.", "wage": 89470, "n": 14, "bench": 0, "human_exposure": "E0", "agent_now": 6.4, "agent_fut": 25.7, "now": 5.214285714285714, "fut": 22.928571428571427}, {"id": "t30", "occ": "Civil Engineers", "task": "Manage and direct the construction, operations, or maintenance activities at project site.", "wage": 95490, "n": 11, "bench": 25, "human_exposure": "E0", "agent_now": 18.2, "agent_fut": 37.0, "now": 22.90909090909091, "fut": 59.09090909090909}, {"id": "t31", "occ": "Management Analysts", "task": "Plan study of work problems and procedures, such as organizational change, communications, information flow, integrated production methods, inventory control, or cost analysis.", "wage": 100530, "n": 11, "bench": 50, "human_exposure": "E1", "agent_now": 63.6, "agent_fut": 82.1, "now": 62.45454545454545, "fut": 88.27272727272727}, {"id": "t32", "occ": "Construction Managers", "task": "Plan, schedule, or coordinate construction project activities to meet deadlines.", "wage": 108210, "n": 14, "bench": 50, "human_exposure": "E2", "agent_now": 45.4, "agent_fut": 67.0, "now": 61.285714285714285, "fut": 83.35714285714286}, {"id": "t33", "occ": "General and Operations Managers", "task": "Prepare staff work schedules and assign specific duties.", "wage": 115250, "n": 13, "bench": 75, "human_exposure": "E2", "agent_now": 75.7, "agent_fut": 89.6, "now": 68.15384615384616, "fut": 85.07692307692308}, {"id": "t34", "occ": "General and Operations Managers", "task": "Direct or coordinate financial or budget activities to fund operations, maximize investments, or increase efficiency.", "wage": 115250, "n": 13, "bench": 50, "human_exposure": "E2", "agent_now": 43.7, "agent_fut": 65.5, "now": 47.53846153846154, "fut": 81.23076923076923}, {"id": "t35", "occ": "Nurse Practitioners", "task": "Develop treatment plans, based on scientific rationale, standards of care, and professional practice guidelines.", "wage": 118040, "n": 12, "bench": 50, "human_exposure": "E2", "agent_now": 65.7, "agent_fut": 83.6, "now": 53.166666666666664, "fut": 76.08333333333333}, {"id": "t36", "occ": "Pharmacists", "task": "Review prescriptions to assure accuracy, to ascertain the needed ingredients, and to evaluate their suitability.", "wage": 125690, "n": 12, "bench": 50, "human_exposure": "E0", "agent_now": 76.1, "agent_fut": 90.2, "now": 42.833333333333336, "fut": 76.08333333333333}, {"id": "t37", "occ": "Sales Managers", "task": "Advise dealers and distributors on policies and operating procedures to ensure functional effectiveness of business.", "wage": 142390, "n": 14, "bench": 25, "human_exposure": "E2", "agent_now": 52.0, "agent_fut": 72.2, "now": 58.714285714285715, "fut": 85.42857142857143}, {"id": "t38", "occ": "Marketing Managers", "task": "Confer with legal staff to resolve problems, such as copyright infringement or royalty sharing with outside producers or distributors.", "wage": 153440, "n": 13, "bench": 25, "human_exposure": "E1", "agent_now": 46.0, "agent_fut": 67.4, "now": 42.15384615384615, "fut": 66.92307692307692}, {"id": "t39", "occ": "Computer and Information Systems Managers", "task": "Evaluate the organization's technology use and needs and recommend improvements, such as hardware and software upgrades.", "wage": 162930, "n": 14, "bench": 50, "human_exposure": "E1", "agent_now": 58.9, "agent_fut": 79.5, "now": 53.5, "fut": 71.28571428571429}, {"id": "t40", "occ": "Chief Executives", "task": "Organize or approve promotional campaigns.", "wage": 213020, "n": 13, "bench": 50, "human_exposure": "E0", "agent_now": 51.5, "agent_fut": 71.9, "now": 36.07692307692308, "fut": 58.0}], "share": {"today": 59.6, "asof": "2026:Q2", "horizon": 2031, "value": 34.68673991457971, "lo": 32.25939498026168, "hi": 37.0304909731307}, "thirds": [{"name": "Lowest-wage third", "lo": 27690, "hi": 47140, "now": 37.66124132277979, "fut": 62.48240221317144}, {"name": "Middle third", "lo": 50340, "hi": 82750, "now": 37.91496598639456, "fut": 62.64498953427525}, {"name": "Highest-wage third", "lo": 83980, "hi": 213020, "now": 45.83439637285791, "fut": 71.02895822126591}], "people": 46, "simulated": 0, "ratings": 540, "target": 5, "complete": 40, "history": [[1947, 67.4], [1948, 67.4], [1949, 67.47], [1950, 66.04], [1951, 66.55], [1952, 68.32], [1953, 69.28], [1954, 68.89], [1955, 66.83], [1956, 68.15], [1957, 68.55], [1958, 68.86], [1959, 67.56], [1960, 68.72], [1961, 68.5], [1962, 67.88], [1963, 67.23], [1964, 66.86], [1965, 66.03], [1966, 66.51], [1967, 67.33], [1968, 67.58], [1969, 68.98], [1970, 70.49], [1971, 69.35], [1972, 69.18], [1973, 69.45], [1974, 70.2], [1975, 68.14], [1976, 67.61], [1977, 67.29], [1978, 67.47], [1979, 68.69], [1980, 69.45], [1981, 68.01], [1982, 68.01], [1983, 67.18], [1984, 66.44], [1985, 66.89], [1986, 68.42], [1987, 68.42], [1988, 68.21], [1989, 68.39], [1990, 69.14], [1991, 68.93], [1992, 69.61], [1993, 69.13], [1994, 67.88], [1995, 67.04], [1996, 66.47], [1997, 66.2], [1998, 67.39], [1999, 67.94], [2000, 69.04], [2001, 69.2], [2002, 67.65], [2003, 66.53], [2004, 65.52], [2005, 63.91], [2006, 62.77], [2007, 64.05], [2008, 65.15], [2009, 63.35], [2010, 61.34], [2011, 61.41], [2012, 60.68], [2013, 60.83], [2014, 60.44], [2015, 60.91], [2016, 61.45], [2017, 62.0], [2018, 61.8], [2019, 62.02], [2020, 61.49], [2021, 59.73], [2022, 59.56], [2023, 59.54], [2024, 59.66], [2025, 59.66], [2026, 59.59]], "history_source": "1 minus capital share, business sector; Fernald quarterly TFP file (SF Fed)"};
+draw();
+</script>
+</body>
+</html>
